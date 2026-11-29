@@ -1,9 +1,10 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Contestant } from '@/types/question.ts';
 import { DEFAULT_WINNER_HEADLINE, WinnerAnnouncement, WinnerEntry } from '@/types/session.ts';
 import { winnerImage } from '@/data/winnerPhotos.ts';
 import { audioEngine } from '@/features/audio/audioEngine.ts';
 import { useFadePresence } from './useFadePresence.ts';
+import { Crown, CrownSpec, crownFor, DEFAULT_CROWN } from './crowns.tsx';
 
 /** The reveal: anticipation until the burst (ms), then the result. */
 export const REVEAL_BURST_MS = 1700;
@@ -18,12 +19,21 @@ const CARD_FIRST_DELAY_MS = 450;
  * Heading ≈ 26vh; tiara + caption ≈ 0.32 × poster + 2vh, so one row fits up to ≈ 53vh.
  */
 export function winnerPosterHeightVh(count: number): number {
-  if (count <= 1) return 52;
+  if (count <= 1) return 50;
   if (count === 2) return 50;
   if (count === 3) return 45;
   if (count === 4) return 39;
   if (count <= 6) return 33;
   return 22; // 7–12: two rows
+}
+
+/**
+ * A heading may carry a second line after " · " (e.g. "รางวัลชนะเลิศ · ประเภทเดือน"): the first
+ * part is the big heading, the rest a smaller gold line under it.
+ */
+export function splitHeadline(text: string): { main: string; sub: string } {
+  const [main, ...rest] = text.split(/\s+·\s+/);
+  return { main: main.trim(), sub: rest.join(' · ').trim() };
 }
 
 /** Cards per row: one row up to 6, then two even rows (7 → 4 + 3, 12 → 6 + 6). */
@@ -92,7 +102,7 @@ const Waiting: React.FC = () => (
     </header>
     <div className="winner-waiting-stage">
       <div className="winner-waiting-orb" aria-hidden="true" />
-      <TiaraIcon className="winner-waiting-tiara" />
+      <Crown spec={DEFAULT_CROWN} className="winner-waiting-tiara" />
     </div>
   </div>
 );
@@ -113,6 +123,9 @@ const Reveal: React.FC<{ announcement: WinnerAnnouncement; contestants: Contesta
     .filter((w): w is { entry: WinnerEntry; contestant: Contestant } => Boolean(w.contestant));
   const count = shown.length;
   const title = announcement.headline.trim() || DEFAULT_WINNER_HEADLINE;
+  const { main, sub } = splitHeadline(title);
+  // The second heading line takes a little height from the posters.
+  const posterVh = winnerPosterHeightVh(count) - (sub ? (count > 6 ? 1 : 3) : 0);
 
   return (
     <div
@@ -121,7 +134,7 @@ const Reveal: React.FC<{ announcement: WinnerAnnouncement; contestants: Contesta
       data-count={count}
       style={{
         '--burst': `${burstMs}ms`,
-        '--poster-h': `${winnerPosterHeightVh(count)}vh`,
+        '--poster-h': `${posterVh}vh`,
         '--per-row': winnersPerRow(count)
       } as React.CSSProperties}
     >
@@ -129,7 +142,8 @@ const Reveal: React.FC<{ announcement: WinnerAnnouncement; contestants: Contesta
 
       <header className="winner-header">
         <div className="winner-eyebrow">SCI TECH · The Charm of Transition · Ambassador 2026</div>
-        <Headline text={title} />
+        <Headline text={main} />
+        {sub && <div className="winner-subhead">{sub}</div>}
         <div className="winner-divider" aria-hidden="true">
           <span className="winner-divider-line" />
           <span className="winner-divider-gem">✦</span>
@@ -139,7 +153,13 @@ const Reveal: React.FC<{ announcement: WinnerAnnouncement; contestants: Contesta
 
       <div className={`winner-stage${count > 6 ? ' is-two-rows' : ''}`}>
         {shown.map(({ entry, contestant }, i) => (
-          <WinnerCard key={contestant.id} contestant={contestant} award={entry.award} delayMs={CARD_FIRST_DELAY_MS + i * CARD_STAGGER_MS} />
+          <WinnerCard
+            key={contestant.id}
+            contestant={contestant}
+            award={entry.award}
+            crown={crownFor(entry.award.trim() || title)}
+            delayMs={CARD_FIRST_DELAY_MS + i * CARD_STAGGER_MS}
+          />
         ))}
       </div>
 
@@ -171,7 +191,7 @@ const Headline: React.FC<{ text: string }> = ({ text }) => {
   );
 };
 
-const WinnerCard: React.FC<{ contestant: Contestant; award: string; delayMs: number }> = ({ contestant, award, delayMs }) => {
+const WinnerCard: React.FC<{ contestant: Contestant; award: string; crown: CrownSpec; delayMs: number }> = ({ contestant, award, crown, delayMs }) => {
   const image = winnerImage(contestant);
   const nickname = contestant.nickname?.trim();
   const number = String(contestant.number).padStart(2, '0');
@@ -181,7 +201,7 @@ const WinnerCard: React.FC<{ contestant: Contestant; award: string; delayMs: num
   return (
     <figure className="winner-card" style={{ '--delay': `${delayMs}ms` } as React.CSSProperties}>
       <div className="winner-card-glow" aria-hidden="true" />
-      <TiaraIcon className="winner-tiara" />
+      <Crown spec={crown} className={`winner-tiara is-${crown.shape}`} />
       <div className={`winner-frame${image ? ` is-${image.kind}` : ' is-empty'}`}>
         {image ? (
           <img className="winner-poster" src={image.url} alt={label} draggable={false} decoding="async" />
@@ -324,54 +344,5 @@ const Stardust: React.FC = () => {
         />
       ))}
     </div>
-  );
-};
-
-/** Crystal tiara, matching the crown in the key visual (silver band, gold star, ice gems). */
-const TiaraIcon: React.FC<{ className?: string }> = ({ className }) => {
-  // Unique gradient ids per tiara: several are on screen at once.
-  const id = useId().replace(/:/g, '');
-  const silver = `${id}-silver`;
-  const gold = `${id}-gold`;
-  const gem = `${id}-gem`;
-  return (
-    <svg className={className} viewBox="0 0 120 64" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={silver} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.45" stopColor="#dfe4f5" />
-          <stop offset="0.55" stopColor="#9aa3c7" />
-          <stop offset="1" stopColor="#f2f4ff" />
-        </linearGradient>
-        <linearGradient id={gold} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff3c4" />
-          <stop offset="1" stopColor="#e0b458" />
-        </linearGradient>
-        <radialGradient id={gem} cx="0.4" cy="0.35" r="0.7">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.5" stopColor="#a5f3fc" />
-          <stop offset="1" stopColor="#6d5bd0" />
-        </radialGradient>
-      </defs>
-      <path
-        d="M8 54 L14 28 L30 42 L42 16 L52 36 L60 8 L68 36 L78 16 L90 42 L106 28 L112 54 Z"
-        fill={`url(#${silver})`}
-        stroke="#ffffff"
-        strokeOpacity="0.7"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <rect x="8" y="52" width="104" height="8" rx="3" fill={`url(#${silver})`} stroke="#ffffff" strokeOpacity="0.6" strokeWidth="1" />
-      <circle cx="14" cy="27" r="3.2" fill={`url(#${gem})`} />
-      <circle cx="42" cy="15" r="3.6" fill={`url(#${gem})`} />
-      <circle cx="78" cy="15" r="3.6" fill={`url(#${gem})`} />
-      <circle cx="106" cy="27" r="3.2" fill={`url(#${gem})`} />
-      <ellipse cx="60" cy="43" rx="6" ry="7.5" fill={`url(#${gem})`} />
-      <path d="M60 0 L62.6 6.4 L69 9 L62.6 11.6 L60 18 L57.4 11.6 L51 9 L57.4 6.4 Z" fill={`url(#${gold})`} />
-      <circle cx="30" cy="56" r="1.6" fill="#a5f3fc" />
-      <circle cx="45" cy="56" r="1.6" fill="#ffffff" />
-      <circle cx="75" cy="56" r="1.6" fill="#ffffff" />
-      <circle cx="90" cy="56" r="1.6" fill="#a5f3fc" />
-    </svg>
   );
 };

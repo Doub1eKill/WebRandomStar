@@ -12,6 +12,7 @@ import { ControlCard } from '@/features/control/ControlCard.tsx';
 import { StageScreenSwitcher } from '@/features/control/StageScreenSwitcher.tsx';
 import { DraftTextInput } from '@/features/winners/DraftTextInput.tsx';
 import {
+  AWARD_GROUPS,
   AWARD_SUGGESTIONS,
   isSameAsAnnounced,
   knownWinners,
@@ -21,6 +22,7 @@ import {
   toggleWinner
 } from '@/features/winners/winnerEdits.ts';
 import { winnerImage } from '@/data/winnerPhotos.ts';
+import { Crown as AwardCrown, crownFor, crownLabel } from '@/features/stage/screens/crowns.tsx';
 import { DEFAULT_WINNER_HEADLINE, MAX_WINNERS, stageScreenOf, WinnerEntry } from '@/types/session.ts';
 import { Contestant } from '@/types/question.ts';
 import './livePage.css';
@@ -116,25 +118,37 @@ export const WinnersPage: React.FC = () => {
               id="win-headline"
               className="live-select live-select--full win-input"
               value={headline}
-              placeholder={`เช่น ดาว SCI TECH 2026 (เว้นว่าง = ${DEFAULT_WINNER_HEADLINE})`}
+              placeholder={`เลือกจากปุ่มด้านล่าง หรือพิมพ์เอง (เว้นว่าง = ${DEFAULT_WINNER_HEADLINE})`}
               aria-label="รอบหรือรางวัลที่จะประกาศ"
               list="win-award-suggestions"
               maxLength={80}
               onCommit={value => setWinners(winners, value)}
             />
-            <div className="win-chips" role="group" aria-label="รางวัลที่ใช้บ่อย">
-              {AWARD_SUGGESTIONS.map(a => (
-                <button
-                  key={a}
-                  type="button"
-                  className={`win-chip${headline === a ? ' is-on' : ''}`}
-                  aria-pressed={headline === a}
-                  onClick={() => setWinners(winners, a)}
-                >
-                  {a}
-                </button>
-              ))}
-            </div>
+            <CrownPreview text={headline.trim() || DEFAULT_WINNER_HEADLINE} />
+            {AWARD_GROUPS.map(group => (
+              <div key={group.title} className="win-award-group" role="group" aria-label={group.title}>
+                <div className="win-award-group-title">
+                  {group.title}
+                  {group.note && <span className="win-award-group-note">{group.note}</span>}
+                </div>
+                <div className="win-chips">
+                  {group.awards.map(a => (
+                    <button
+                      key={a.value}
+                      type="button"
+                      className={`win-chip${headline === a.value ? ' is-on' : ''}`}
+                      aria-pressed={headline === a.value}
+                      title={a.value}
+                      onClick={() => setWinners(winners, a.value)}
+                    >
+                      <AwardCrown spec={crownFor(a.value)} className="win-chip-crown" />
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <p className="win-hint">ใส่ " · " (มีเว้นวรรคหน้าหลัง) เพื่อขึ้นบรรทัดที่สองบนจอ เช่น "รางวัลชนะเลิศ · ประเภทเดือน" มงกุฎเลือกให้เองตามชื่อรางวัลและประเภท</p>
           </section>
 
           {/* ② Winners */}
@@ -158,7 +172,10 @@ export const WinnersPage: React.FC = () => {
                       <span className="win-row-order" aria-hidden="true">{i + 1}</span>
                       <WinnerThumb contestant={c} className="win-row-thumb" />
                       <div className="win-row-body">
-                        <div className="win-row-name">No. {String(c.number).padStart(2, '0')} · {name}</div>
+                        <div className="win-row-name">
+                          <AwardCrown spec={crownFor(w.award.trim() || headline.trim() || DEFAULT_WINNER_HEADLINE)} className="win-row-crown" />
+                          No. {String(c.number).padStart(2, '0')} · {name}
+                        </div>
                         <DraftTextInput
                           className="live-select win-input win-row-award"
                           value={w.award}
@@ -283,6 +300,20 @@ export const WinnersPage: React.FC = () => {
           )}
         </ControlCard>
       </div>
+    </div>
+  );
+};
+
+/** The crown the stage will draw for this award text, with its name. */
+const CrownPreview: React.FC<{ text: string }> = ({ text }) => {
+  const spec = crownFor(text);
+  return (
+    <div className="win-crown-preview" aria-live="polite">
+      <AwardCrown spec={spec} className="win-crown-preview-icon" />
+      <span>
+        <span className="win-crown-preview-label">มงกุฎที่จะใช้</span>
+        <span className="win-crown-preview-name">{crownLabel(spec)}</span>
+      </span>
     </div>
   );
 };

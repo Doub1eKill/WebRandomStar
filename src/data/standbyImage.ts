@@ -4,13 +4,18 @@
  * project root when the app is built (the folder name is spelled as it is on the show machine).
  *
  * The folder is NOT in Git. Without it the standby screen shows the event title over the
- * animated stage background instead. With several images, the first by file name is used.
+ * animated stage background instead. A file named `MainBlackground.*` (or `MainBackground.*`) is
+ * used when there is one; otherwise the first image by file name.
  */
 
-/** The first image by file name, or undefined when there is none. */
+const PREFERRED = /^main\s*b(?:l)?ackground$/i;
+
+/** The preferred image (see above), else the first by file name, or undefined when there is none. */
 export function pickStandbyImage(files: Record<string, string>): string | undefined {
-  const first = Object.keys(files).sort((a, b) => a.localeCompare(b))[0];
-  return first ? files[first] : undefined;
+  const paths = Object.keys(files).sort((a, b) => a.localeCompare(b));
+  const stem = (path: string) => path.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
+  const chosen = paths.find(p => PREFERRED.test(stem(p))) ?? paths[0];
+  return chosen ? files[chosen] : undefined;
 }
 
 // Tests never read the real folder, so they behave the same with or without the image.

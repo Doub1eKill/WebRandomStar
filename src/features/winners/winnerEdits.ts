@@ -3,17 +3,50 @@
  */
 import { MAX_WINNERS, WinnerAnnouncement, WinnerEntry } from '@/types/session.ts';
 
-/** Rounds / awards offered as one-click choices and in the award fields (any text can be typed). */
-export const AWARD_SUGGESTIONS = [
-  'THE WINNER',
-  'ดาว SCI TECH 2026',
-  'เดือน SCI TECH 2026',
-  'SCI TECH Ambassador 2026',
-  'รองอันดับ 1',
-  'รองอันดับ 2',
-  'ขวัญใจมหาชน',
-  'Popular Vote'
+export interface AwardChoice {
+  /** Short button label. */
+  label: string;
+  /** What goes on screen (" · " starts the smaller second line). */
+  value: string;
+}
+
+export interface AwardGroup {
+  title: string;
+  /** Shown under the group, e.g. the announcing order. */
+  note?: string;
+  awards: AwardChoice[];
+}
+
+/** Per category: runner-up 2 first, then the winner, and runner-up 1 receives last (show order). */
+const finals = (category: string): AwardChoice[] => [
+  { label: 'รองชนะเลิศอันดับ 2', value: `รางวัลรองชนะเลิศอันดับ 2 · ประเภท${category}` },
+  { label: 'ชนะเลิศ', value: `รางวัลชนะเลิศ · ประเภท${category}` },
+  { label: 'รองชนะเลิศอันดับ 1', value: `รางวัลรองชนะเลิศอันดับ 1 · ประเภท${category}` }
 ];
+
+const FINALS_NOTE = 'ลำดับประกาศ: รองฯ 2 → ชนะเลิศ → รองฯ 1 (รับทีหลัง)';
+
+/** The event's rounds and awards (from the operator, 2026-11-29), in announcing order. */
+export const AWARD_GROUPS: AwardGroup[] = [
+  {
+    title: 'รอบประกาศ Top 3',
+    awards: [
+      { label: 'ขวัญใจสโมสรนักศึกษา', value: 'รางวัลขวัญใจสโมสรนักศึกษา' },
+      { label: 'ขวัญใจอดีตนายกสโมสรฯ ปี 67', value: 'รางวัลขวัญใจอดีตนายกสโมสรนักศึกษา · ปี 67' },
+      { label: 'Top 3 เดือน', value: 'Top 3 เดือน' },
+      { label: 'Top 3 ดาว', value: 'Top 3 ดาว' },
+      { label: 'Top 3 ดาวปฏิภาณ', value: 'Top 3 ดาวปฏิภาณ' },
+      { label: 'Popular Vote', value: 'รางวัล Popular Vote' }
+    ]
+  },
+  { title: 'ประกาศผู้ชนะ · ประเภทเดือน', note: FINALS_NOTE, awards: finals('เดือน') },
+  { title: 'ประกาศผู้ชนะ · ประเภทดาว', note: FINALS_NOTE, awards: finals('ดาว') },
+  { title: 'ประกาศผู้ชนะ · ประเภทดาวปฏิภาณ', note: FINALS_NOTE, awards: finals('ดาวปฏิภาณ') },
+  { title: 'อื่น ๆ', awards: [{ label: 'THE WINNER', value: 'THE WINNER' }] }
+];
+
+/** Every award text, for the suggestion list of the award fields (any text can be typed). */
+export const AWARD_SUGGESTIONS: string[] = AWARD_GROUPS.flatMap(g => g.awards.map(a => a.value));
 
 export const isWinner = (winners: WinnerEntry[], contestantId: string): boolean =>
   winners.some(w => w.contestantId === contestantId);

@@ -495,3 +495,83 @@
 .win-step--announce .win-hint {
   margin: 0;
 }
+
+/* Award groups (rounds) */
+.win-award-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.win-award-group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #c4b5fd;
+}
+
+.win-award-group-note {
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--ctl-text-3, #94a3b8);
+}
+
+.win-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.win-chip-crown {
+  width: 1.5rem;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 3px rgba(196, 181, 253, 0.6));
+}
+
+/* Crown preview */
+.win-crown-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 15% 50%, rgba(124, 58, 237, 0.3), rgba(8, 11, 30, 0.75) 70%);
+  border: 1px solid rgba(245, 217, 138, 0.3);
+}
+
+.win-crown-preview-icon {
+  width: 4.2rem;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.5)) drop-shadow(0 0 10px rgba(192, 132, 252, 0.6));
+}
+
+.win-crown-preview > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+
+.win-crown-preview-label {
+  font-size: 0.72rem;
+  color: var(--ctl-text-3, #94a3b8);
+}
+
+.win-crown-preview-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fde7a6;
+}
+
+.win-row-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.win-row-crown {
+  width: 1.6rem;
+  flex-shrink: 0;
+}
