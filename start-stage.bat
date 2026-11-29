@@ -10,6 +10,7 @@ rem  what it would launch (used to check this script without opening windows).
 rem  Windows tools are called by full path so a curl/timeout/find from Git or elsewhere is never used.
 
 set "SYS=%SystemRoot%\System32"
+set "PS=%SYS%\WindowsPowerShell\v1.0\powershell.exe"
 set "URL=http://localhost:4173"
 set "STAGE_URL=%URL%/#/?obs=1"
 set "CONTROL_URL=%URL%/#/control/live"
@@ -23,16 +24,38 @@ echo.
 rem ---- 1. Chrome must be fully closed, or the "keep drawing behind OBS" flag is ignored ----
 echo [1/4] ตรวจว่า Chrome ปิดอยู่
 if defined DRYRUN goto chrome_ok
+set /a bgtries=0
 :check_chrome
 "%SYS%\tasklist.exe" /FI "IMAGENAME eq chrome.exe" 2>nul | "%SYS%\find.exe" /I "chrome.exe" >nul
 if errorlevel 1 goto chrome_ok
+rem  Chrome is running. With "Continue running background apps" on, it keeps running after its
+rem  last window closes; nothing can be lost then, so close it without asking (3 tries at most).
+"%PS%" -NoProfile -NonInteractive -Command "if (Get-Process chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { exit 1 } else { exit 0 }"
+if errorlevel 1 goto chrome_has_windows
+if %bgtries% geq 3 goto chrome_has_windows
+set /a bgtries+=1
+echo   Chrome ยังทำงานอยู่เบื้องหลัง (ไม่มีหน้าต่างเปิด) กำลังปิดให้...
+"%PS%" -NoProfile -NonInteractive -Command "Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue"
+"%SYS%\timeout.exe" /t 2 /nobreak >nul
+goto check_chrome
+:chrome_has_windows
 echo.
-echo   ! Chrome ยังเปิดอยู่
-echo     ให้ปิด Chrome ทุกหน้าต่าง รวมถึงไอคอน Chrome ที่มุมขวาล่าง (system tray)
+echo   ! Chrome ยังเปิดหน้าต่างอยู่
 echo     ถ้าไม่ปิด หน้าเวทีจะหยุดขยับเมื่อถูกหน้าต่าง OBS บัง
 echo.
-"%SYS%\choice.exe" /C RC /N /M "   ปิดแล้วกด R เพื่อตรวจใหม่ / กด C เพื่อไปต่อทั้งที่ Chrome เปิดอยู่: "
-if errorlevel 2 goto chrome_ok
+echo     R = ปิดเองแล้วตรวจใหม่
+echo     K = ให้สคริปต์ปิด Chrome ทุกหน้าต่างให้
+echo     C = ไปต่อทั้งที่ Chrome เปิดอยู่
+"%SYS%\choice.exe" /C RKC /N /M "   เลือก R / K / C: "
+if errorlevel 3 goto chrome_ok
+if errorlevel 2 goto close_chrome
+set /a bgtries=0
+goto check_chrome
+:close_chrome
+echo   กำลังปิด Chrome...
+"%SYS%\taskkill.exe" /IM chrome.exe >nul 2>&1
+"%SYS%\timeout.exe" /t 3 /nobreak >nul
+set /a bgtries=0
 goto check_chrome
 :chrome_ok
 echo   OK
