@@ -2,8 +2,8 @@
  * Remote "Show music" page (2026-11-29): the show's songs in running order, one tap per cue.
  * The songs come from the `music/` folder (src/data/showMusic.ts) and play on the stage window's
  * player like every other track, so starting a cue fades out whatever was playing and a reload
- * of this window does not stop the music. The Loop button repeats the playing song at once and
- * stays on for the next cue until it is switched off.
+ * of this window does not stop the music. Loop is chosen per song (saved): a song marked Loop
+ * repeats every time it is played, and switching it while that song plays applies at once.
  */
 import React, { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp, ListMusic, Pause, Play, Repeat, RotateCcw, SkipForward, Square, Volume2 } from 'lucide-react';
@@ -14,21 +14,25 @@ import { useControlMusic } from './controlMusic.ts';
 import './livePage.css';
 import './showMusicPage.css';
 
-const LOOP_KEY = 'show_music_loop_v1';
+/** Cue ids whose song loops. Replaces the single page-wide Loop switch (show_music_loop_v1). */
+const LOOP_CUES_KEY = 'show_music_loop_cues_v1';
+const OLD_LOOP_KEY = 'show_music_loop_v1';
 
-function loadLoopPref(): boolean {
+function loadLoopCues(): string[] {
   try {
-    return localStorage.getItem(LOOP_KEY) === 'on';
+    const parsed: unknown = JSON.parse(localStorage.getItem(LOOP_CUES_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
   } catch {
-    return false;
+    return [];
   }
 }
 
-function saveLoopPref(on: boolean): void {
+function saveLoopCues(ids: string[]): void {
   try {
-    localStorage.setItem(LOOP_KEY, on ? 'on' : 'off');
+    localStorage.setItem(LOOP_CUES_KEY, JSON.stringify(ids));
+    localStorage.removeItem(OLD_LOOP_KEY);
   } catch {
-    // private mode / quota: the button still works for this session
+    // private mode / quota: the switches still work for this session
   }
 }
 
@@ -70,7 +74,8 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
   const { stageMusic } = useControlMusic();
   // Progress bar: this page needs playback progress (PF5).
   const { musicState } = useRemoteMusic({ withProgress: true });
-  const [loop, setLoop] = useState(loadLoopPref);
+  const [loopCues, setLoopCues] = useState(loadLoopCues);
+  const loops = (cueId: string) => loopCues.includes(cueId);
   // The operator's own running order (saved); numbers and "next" follow it.
   const [orderIds, setOrderIds] = useState(loadOrder);
   const cues = applyCueOrder(defaultCues, orderIds);
@@ -104,15 +109,24 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
       else stageMusic.resume();
       return;
     }
-    stageMusic.playTrack(cue.track, { loop });
+    stageMusic.playTrack(cue.track, { loop: loops(cue.id) });
   };
 
-  const toggleLoop = () => {
-    const nextLoop = !loop;
-    setLoop(nextLoop);
-    saveLoopPref(nextLoop);
-    // Applies to the song playing now too (any track the stage is playing).
-    if (currentId) stageMusic.setLoop(nextLoop);
+  const toggleCueLoop = (cueId: string) => {
+    const on = !loops(cueId);
+    const nextIds = on ? [...loopCues, cueId] : loopCues.filter(id => id !== cueId);
+    setLoopCues(nextIds);
+    saveLoopCues(nextIds);
+    // The song playing now follows at once.
+    if (currentCue?.id === cueId) stageMusic.setLoop(on);
+  };
+
+  // The Loop button above: the playing cue's own switch, or the player's loop for a song from
+  // the music library tab (not remembered).
+  const nowLooping = currentCue ? loops(currentCue.id) : !!currentId && !!musicState.isLooping;
+  const toggleNowLoop = () => {
+    if (currentCue) toggleCueLoop(currentCue.id);
+    else if (currentId) stageMusic.setLoop(!musicState.isLooping);
   };
 
   return (
@@ -167,13 +181,14 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
           </button>
           <button
             type="button"
-            className={`sm-btn sm-loop ${loop ? 'is-on' : ''}`}
-            aria-pressed={loop}
-            onClick={toggleLoop}
-            title="เปิดแล้ว เพลงที่เล่นอยู่จะวนซ้ำ และเพลงถัดไปที่กดจะวนซ้ำด้วยจนกว่าจะปิด"
+            className={`sm-btn sm-loop ${nowLooping ? 'is-on' : ''}`}
+            aria-pressed={nowLooping}
+            disabled={!currentId}
+            onClick={toggleNowLoop}
+            title="เปิด/ปิดวนซ้ำของเพลงที่เล่นอยู่ (เพลงในรายการจะจำค่าไว้ เหมือนปุ่มวนซ้ำในแถวของเพลงนั้น)"
           >
             <Repeat size={16} aria-hidden="true" />
-            <span>วนซ้ำ (Loop): {loop ? 'เปิด' : 'ปิด'}</span>
+            <span>วนซ้ำเพลงนี้: {nowLooping ? 'เปิด' : 'ปิด'}</span>
           </button>
           <button
             type="button"
@@ -192,7 +207,8 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
         <div className="sm-notice is-warning" role="note">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>
-            เพลงอัตโนมัติตามช่วงเวทีเปิดอยู่: เมื่อเวทีเปลี่ยนช่วง (เช่นเริ่มหมุนคำ) เพลงของช่วงนั้นจะเล่นแทนเพลงในรายการนี้
+            เพลงอัตโนมัติตามช่วงเวทีเปิดอยู่: เปิดหน้าเวทีแล้วจะยังเงียบจนกว่าจะกดสุ่มครั้งแรก
+            หลังจากนั้นเมื่อเวทีเปลี่ยนช่วง (เช่นเริ่มหมุนคำ) เพลงของช่วงนั้นจะเล่นแทนเพลงในรายการนี้
           </span>
           <button
             type="button"
@@ -227,7 +243,10 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
             <span>คืนค่าลำดับเดิม</span>
           </button>
         </div>
-        <p className="sm-hint sm-hint--top">ใช้ปุ่มลูกศรขึ้น/ลงเพื่อจัดลำดับเพลงเอง ระบบจำลำดับไว้ และปุ่ม "เพลงถัดไป" จะเล่นตามลำดับนี้</p>
+        <p className="sm-hint sm-hint--top">
+          ใช้ปุ่มลูกศรขึ้น/ลงเพื่อจัดลำดับเพลงเอง ระบบจำลำดับไว้ และปุ่ม "เพลงถัดไป" จะเล่นตามลำดับนี้
+          กด "วนซ้ำ" ที่เพลงไหน เพลงนั้นจะวนซ้ำทุกครั้งที่เล่น
+        </p>
 
         <ol className="sm-cues">
           {cues.map((cue, index) => {
@@ -287,6 +306,19 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
                     </label>
                   );
                 })()}
+                {cue.track && (
+                  <button
+                    type="button"
+                    className={`sm-btn sm-btn--small sm-cue-loop ${loops(cue.id) ? 'is-on' : ''}`}
+                    aria-pressed={loops(cue.id)}
+                    onClick={() => toggleCueLoop(cue.id)}
+                    aria-label={`วนซ้ำ ${cue.order}. ${cue.moment}`}
+                    title="เปิดแล้ว เพลงนี้จะวนซ้ำทุกครั้งที่เล่น"
+                  >
+                    <Repeat size={14} aria-hidden="true" />
+                    <span>วนซ้ำ</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`sm-btn sm-cue-play ${rowPlaying ? 'is-playing' : ''}`}
