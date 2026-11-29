@@ -25,8 +25,19 @@ export function getTargetTrackForStagePhase(
   return tracks.find(t => t.id === targetTrackId) || null;
 }
 
+const SPIN_PHASES: AppState[] = ['pre-spin', 'word-spin', 'word-decelerate', 'word-lock'];
+
+/** The stage phases in which a spin is under way (SPIN was pressed). */
+export function isSpinPhase(state: AppState): boolean {
+  return SPIN_PHASES.includes(state);
+}
+
 /**
- * Hook to automatically route BGM music based on Stage State changes
+ * Hook to automatically route BGM music based on Stage State changes.
+ *
+ * Phase music is held when the stage opens (2026-11-29): opening or reloading the stage stays
+ * silent (no idle ambient over the show's own music) and does not stop music that is already
+ * playing. The first spin starts it; from then on every phase change picks its track as before.
  */
 export function useMusicStageRouter(
   currentState: AppState,
@@ -36,6 +47,7 @@ export function useMusicStageRouter(
 ): void {
   const lastTargetTrackIdRef = useRef<string | null>(null);
   const wasAutoSyncRef = useRef<boolean>(musicState.autoSyncWithStage);
+  const armedRef = useRef(false);
 
   useEffect(() => {
     if (!musicState.autoSyncWithStage) {
@@ -49,6 +61,12 @@ export function useMusicStageRouter(
     }
 
     wasAutoSyncRef.current = true;
+
+    // Silent until the first spin of this stage window.
+    if (!armedRef.current) {
+      if (!isSpinPhase(currentState)) return;
+      armedRef.current = true;
+    }
 
     const targetTrack = getTargetTrackForStagePhase(
       currentState,
