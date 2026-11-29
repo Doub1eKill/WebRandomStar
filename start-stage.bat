@@ -38,7 +38,7 @@ goto check_chrome
 echo   OK
 echo.
 
-rem ---- 2. Build the latest version (also picks up new photos in Photo/) ----
+rem ---- 2. Build the latest version (also picks up new photos in Photo/ and songs in music/) ----
 echo [2/4] build เวอร์ชันล่าสุด (ใช้เวลาประมาณ 10-30 วินาที)
 if defined DRYRUN goto build_dry
 call npm run build >"%TEMP%\webrandomstar-build.log" 2>&1
@@ -83,7 +83,9 @@ echo.
 
 rem ---- 4. Stage (for OBS) and control windows ----
 echo [4/4] เปิดหน้าเวทีและหน้าควบคุม
-call :launch_chrome --disable-backgrounding-occluded-windows --new-window "--app=%STAGE_URL%" --window-size=1920,1080
+rem  --autoplay-policy: the stage (OBS mode) ignores clicks, so without it Chrome would hold the
+rem  music until someone clicked the stage window.
+call :launch_chrome --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required --new-window "--app=%STAGE_URL%" --window-size=1920,1080
 "%SYS%\timeout.exe" /t 2 /nobreak >nul
 call :launch_chrome --new-window "%CONTROL_URL%"
 echo   OK

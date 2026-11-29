@@ -4,7 +4,7 @@
  *
  *   #/                      stage (projector + session host)
  *   #/control/<page>        remote control window, one lazy-loaded route per page
- *                           (live, winners, timer, music, words, questions, contestants, history, appearance)
+ *                           (live, winners, timer, music, show-music, words, questions, contestants, history, appearance)
  *
  * Declarative <Routes> + React.lazy instead of a data router: the stage needs none of the
  * data-router APIs and this keeps react-router at ~15 KB gzip instead of ~32 KB.
@@ -24,8 +24,9 @@ const ContestantsPage = lazy(() => import('@/pages/control/ContestantsPage.tsx')
 const HistoryPage = lazy(() => import('@/pages/control/HistoryPage.tsx'));
 const AppearancePage = lazy(() => import('@/pages/control/AppearancePage.tsx'));
 const WinnersPage = lazy(() => import('@/pages/control/WinnersPage.tsx'));
+const ShowMusicPage = lazy(() => import('@/pages/control/ShowMusicPage.tsx'));
 
-export const CONTROL_PAGES = ['live', 'winners', 'timer', 'music', 'words', 'questions', 'contestants', 'history', 'appearance'] as const;
+export const CONTROL_PAGES = ['live', 'winners', 'timer', 'music', 'show-music', 'words', 'questions', 'contestants', 'history', 'appearance'] as const;
 
 const page = (Component: React.ComponentType) => (
   <Suspense fallback={null}>
@@ -46,6 +47,7 @@ export const AppRoutes: React.FC = () => (
       <Route path="questions" element={page(QuestionsPage)} />
       <Route path="timer" element={page(TimerPage)} />
       <Route path="music" element={page(MusicPage)} />
+      <Route path="show-music" element={page(ShowMusicPage)} />
       <Route path="contestants" element={page(ContestantsPage)} />
       <Route path="history" element={page(HistoryPage)} />
       <Route path="appearance" element={page(AppearancePage)} />

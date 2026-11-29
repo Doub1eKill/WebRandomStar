@@ -39,6 +39,8 @@ export interface MusicState {
    * before 2026-11-27 have none. A track without an entry uses trackLevel()'s default.
    */
   trackVolumes?: Record<string, number>;
+  /** Whether the current track repeats when it ends (the show-music page's Loop button). */
+  isLooping?: boolean;
 }
 
 export const PRESET_MUSIC_TRACKS: MusicTrack[] = [
@@ -96,7 +98,8 @@ export const DEFAULT_MUSIC_STATE: MusicState = {
     spin: 'preset-spin-tension',
     question: 'preset-question-focus'
   },
-  trackVolumes: {}
+  trackVolumes: {},
+  isLooping: false
 };
 
 /**

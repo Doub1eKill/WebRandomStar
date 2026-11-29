@@ -35,3 +35,5 @@ dist-ssr
 # - MainBlackground/: the event's key visual for the standby screen (src/data/standbyImage.ts)
 /Winner/
 /MainBlackground/
+# - music/: the show's songs (commercial recordings), read at build time (src/data/showMusic.ts)
+/music/

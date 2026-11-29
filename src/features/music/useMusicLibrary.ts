@@ -20,7 +20,8 @@ const LIBRARY_CHANNEL_NAME = 'season_transition_music_library_v1';
 /** Player controls for the window that owns the player (the stage). */
 export function localMusicControls(player: MusicPlayerEngine): MusicRemote {
   return {
-    playTrack: track => { player.playTrack(track); },
+    playTrack: (track, options) => { player.playTrack(track, options); },
+    setLoop: enabled => player.setLoop(enabled),
     pause: () => player.pause(),
     resume: () => player.resume(),
     stop: options => player.stop(options),

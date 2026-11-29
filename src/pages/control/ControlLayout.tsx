@@ -8,7 +8,7 @@ import React, { useEffect, useMemo } from 'react';
 // It holds the control window's theme, scoped under .control-app.
 import './controlLayout.css';
 import { NavLink, Outlet } from 'react-router';
-import { BookOpen, Clock, History, Key, Layers, Music, Palette, Sparkles, TriangleAlert, Trophy, Users } from 'lucide-react';
+import { BookOpen, Clock, History, Key, Layers, ListMusic, Music, Palette, Sparkles, TriangleAlert, Trophy, Users } from 'lucide-react';
 import { SessionProvider, useSession, usePeerConnected } from '@/features/session/SessionProvider.tsx';
 import { useRemoteMusic } from '@/features/music/musicRemote.ts';
 import { useMusicLibrary } from '@/features/music/useMusicLibrary.ts';
@@ -16,6 +16,7 @@ import { useContestants, useHistory, useQuestions, useWords } from '@/storage/us
 import { applyTypography } from '@/features/appearance/typography.ts';
 import { OperatorToasts } from '@/shared/notices/OperatorToasts.tsx';
 import { ControlMusicContext } from './controlMusic.ts';
+import { SHOW_MUSIC_TRACKS } from '@/data/showMusic.ts';
 import { stageScreenOf } from '@/types/session.ts';
 import { screenLabel } from '@/features/control/StageScreenSwitcher.tsx';
 
@@ -54,6 +55,7 @@ const ControlShell: React.FC = () => {
     { to: 'winners', icon: <Trophy size={16} />, label: 'หน้าจอ & ผู้ชนะ', count: winnerCount },
     { to: 'timer', icon: <Clock size={16} />, label: 'ตัวจับเวลา (Timer)' },
     { to: 'music', icon: <Music size={16} />, label: 'เพลงประกอบ', count: library.tracks.length },
+    { to: 'show-music', icon: <ListMusic size={16} />, label: 'ลำดับเพลงงาน', count: SHOW_MUSIC_TRACKS.length },
     { to: 'words', icon: <Key size={16} />, label: 'คลังคำสำคัญ', count: words.length },
     { to: 'questions', icon: <BookOpen size={16} />, label: 'คลังคำถาม', count: questions.length },
     { to: 'contestants', icon: <Users size={16} />, label: 'ผู้เข้าแข่งขัน', count: contestants.length },

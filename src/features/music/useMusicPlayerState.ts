@@ -10,6 +10,7 @@ export function differsOnlyInProgress(a: MusicState, b: MusicState): boolean {
     a.volume === b.volume &&
     a.isMuted === b.isMuted &&
     a.autoSyncWithStage === b.autoSyncWithStage &&
+    !!a.isLooping === !!b.isLooping &&
     a.phaseTrackMapping.ambient === b.phaseTrackMapping.ambient &&
     a.phaseTrackMapping.spin === b.phaseTrackMapping.spin &&
     a.phaseTrackMapping.question === b.phaseTrackMapping.question &&
