@@ -26,7 +26,9 @@ import { buildPosterIndex, winnerImage, winnerPosterUrl } from '@/data/winnerPho
 import { pickStandbyImage, STANDBY_IMAGE_URL } from '@/data/standbyImage.ts';
 import { isSameAsAnnounced, knownWinners, moveWinner, removeWinner, setWinnerAward, toggleWinner } from '@/features/winners/winnerEdits.ts';
 import { StandbyScreen } from '@/features/stage/screens/StandbyScreen.tsx';
-import { WinnerScreen, headlinePieces, winnerPosterHeightVh, winnersPerRow } from '@/features/stage/screens/WinnerScreen.tsx';
+import { WinnerScreen, headlinePieces, splitHeadline, winnerPosterHeightVh, winnersPerRow } from '@/features/stage/screens/WinnerScreen.tsx';
+import { crownFor, crownLabel } from '@/features/stage/screens/crowns.tsx';
+import { AWARD_GROUPS, AWARD_SUGGESTIONS } from '@/features/winners/winnerEdits.ts';
 import { WinnersPage } from '@/pages/control/WinnersPage.tsx';
 
 // Made-up people: the real ones live only in the (git-ignored) Photo/ and Winner/ folders.
@@ -231,8 +233,10 @@ describe('winner posters and the standby image', () => {
     expect(winnerImage(PEOPLE[2], posters)).toBeUndefined();
   });
 
-  it('uses the first standby image by file name; tests never read the real folder', () => {
+  it('prefers a file named MainBlackground, else the first by file name; tests never read the real folder', () => {
     expect(pickStandbyImage({ '/MainBlackground/b.jpg': '/b', '/MainBlackground/a.png': '/a' })).toBe('/a');
+    expect(pickStandbyImage({ '/MainBlackground/A_old.jpg': '/old', '/MainBlackground/MainBlackground.png': '/main' })).toBe('/main');
+    expect(pickStandbyImage({ '/MainBlackground/A_old.jpg': '/old', '/MainBlackground/MainBackground.webp': '/main' })).toBe('/main');
     expect(pickStandbyImage({})).toBeUndefined();
     expect(STANDBY_IMAGE_URL).toBeUndefined();
   });
@@ -245,6 +249,41 @@ describe('winner posters and the standby image', () => {
 
   it('puts up to 6 winners in one row, more in two even rows', () => {
     expect([1, 3, 6, 7, 8, 11, 12].map(winnersPerRow)).toEqual([1, 3, 6, 4, 4, 6, 6]);
+  });
+});
+
+describe('award crowns', () => {
+  it('picks the shape from the award level and the emblem from the category', () => {
+    expect(crownFor('รางวัลชนะเลิศ · ประเภทเดือน')).toEqual({ shape: 'grand', emblem: 'moon', tone: 'moon' });
+    expect(crownFor('รางวัลรองชนะเลิศอันดับ 1 · ประเภทดาว')).toEqual({ shape: 'runner1', emblem: 'star', tone: 'star' });
+    expect(crownFor('รางวัลรองชนะเลิศอันดับ 2 · ประเภทดาวปฏิภาณ')).toEqual({ shape: 'runner2', emblem: 'spark', tone: 'spark' });
+    expect(crownFor('รางวัลรองชนะเลิศอับดับ1 ประเภทเดือน').shape).toBe('runner1'); // typo-tolerant
+    expect(crownFor('Top 3 ดาว')).toEqual({ shape: 'top3', emblem: 'star', tone: 'star' });
+    expect(crownFor('Top3 ดาวปฏิภาณ').emblem).toBe('spark');
+    expect(crownFor('รางวัลขวัญใจสโมสรนักศึกษา').shape).toBe('heart');
+    expect(crownFor('รางวัลขวัญใจอดีตนายกสโมสรนักศึกษา · ปี 67').shape).toBe('laurel');
+    expect(crownFor('รางวัลPopular Vote').shape).toBe('popular');
+    expect(crownFor('THE WINNER').shape).toBe('grand');
+    expect(crownFor('something else').shape).toBe('classic');
+  });
+
+  it('every preset award gets a different crown within its round', () => {
+    for (const group of AWARD_GROUPS) {
+      const looks = group.awards.map(a => JSON.stringify(crownFor(a.value)));
+      expect(new Set(looks).size).toBe(looks.length);
+    }
+    const all = AWARD_SUGGESTIONS.map(a => JSON.stringify(crownFor(a)));
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('final rounds are offered in show order: runner-up 2, winner, runner-up 1', () => {
+    const finals = AWARD_GROUPS.filter(g => g.title.startsWith('ประกาศผู้ชนะ'));
+    expect(finals.map(g => g.title)).toEqual(['ประกาศผู้ชนะ · ประเภทเดือน', 'ประกาศผู้ชนะ · ประเภทดาว', 'ประกาศผู้ชนะ · ประเภทดาวปฏิภาณ']);
+    for (const g of finals) expect(g.awards.map(a => crownFor(a.value).shape)).toEqual(['runner2', 'grand', 'runner1']);
+  });
+
+  it('names a crown for the control window', () => {
+    expect(crownLabel(crownFor('รางวัลชนะเลิศ · ประเภทเดือน'))).toBe('มงชนะเลิศ · เดือน · อเมทิสต์');
   });
 });
 
@@ -298,6 +337,27 @@ describe('stage screen components', () => {
     expect(headlinePieces('THE WIN')).toEqual(['T', 'H', 'E', ' ', 'W', 'I', 'N']);
     expect(headlinePieces('ดาว  SCI TECH')).toEqual(['ดาว', ' ', 'SCI', ' ', 'TECH']);
     expect(headlinePieces('รองอันดับ 1')).toEqual(['รองอันดับ', ' ', '1']);
+  });
+
+  it('" · " splits a heading into the big line and a smaller second line', () => {
+    expect(splitHeadline('รางวัลชนะเลิศ · ประเภทเดือน')).toEqual({ main: 'รางวัลชนะเลิศ', sub: 'ประเภทเดือน' });
+    expect(splitHeadline('Top 3 ดาว')).toEqual({ main: 'Top 3 ดาว', sub: '' });
+    const html = renderToString(<WinnerScreen active contestants={PEOPLE} announcement={announcement({ headline: 'รางวัลชนะเลิศ · ประเภทเดือน', winners: [{ contestantId: 'c1', award: '' }] })} />);
+    expect(html).toContain('aria-label="รางวัลชนะเลิศ"');
+    expect(html).toContain('class="winner-subhead">ประเภทเดือน<');
+    expect(html).toContain('data-crown="grand"');
+  });
+
+  it('each card wears the crown of its own award, or of the heading', () => {
+    const html = renderToString(
+      <WinnerScreen
+        active
+        contestants={PEOPLE}
+        announcement={announcement({ headline: 'Top 3 เดือน', winners: [{ contestantId: 'c1', award: '' }, { contestantId: 'c2', award: 'รางวัล Popular Vote' }] })}
+      />
+    );
+    expect(html).toMatch(/winner-tiara is-top3[^>]*data-crown="top3" data-tone="moon"/);
+    expect(html).toMatch(/winner-tiara is-popular[^>]*data-crown="popular"/);
   });
 
   it('a Thai heading gets the Thai type style', () => {
@@ -491,7 +551,8 @@ describe('the winners page', () => {
     const announce = () => $('.win-announce-btn') as HTMLButtonElement;
     expect(announce().disabled).toBe(true);
 
-    const chip = $$('.win-chip').find(b => b.textContent === 'เดือน SCI TECH 2026') as HTMLButtonElement;
+    const monthGroup = $$('.win-award-group').find(g => g.textContent?.includes('ประเภทเดือน'))!;
+    const chip = Array.from(monthGroup.querySelectorAll('.win-chip')).find(b => b.textContent === 'ชนะเลิศ') as HTMLButtonElement;
     await act(async () => chip.click());
     await act(async () => ($$('.win-pick')[1] as HTMLButtonElement).click());
     await settle();
@@ -502,9 +563,10 @@ describe('the winners page', () => {
     await settle();
     const on = savedSession().winnerAnnouncement!;
     expect(savedSession().stageScreen).toBe('winner');
-    expect(on.headline).toBe('เดือน SCI TECH 2026');
+    expect(on.headline).toBe('รางวัลชนะเลิศ · ประเภทเดือน');
+    expect($('.win-crown-preview-name')!.textContent).toBe('มงชนะเลิศ · เดือน · อเมทิสต์');
     expect(on.winners.map(w => w.contestantId)).toEqual(['c2']);
-    expect($('.win-onair')!.textContent).toContain('เดือน SCI TECH 2026');
+    expect($('.win-onair')!.textContent).toContain('รางวัลชนะเลิศ · ประเภทเดือน');
     expect(announce().textContent).toContain('ประกาศซ้ำ');
 
     // Preparing the next award does not touch the screen.
