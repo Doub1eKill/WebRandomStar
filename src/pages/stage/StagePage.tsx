@@ -23,6 +23,7 @@ import { usePreloadImages } from '@/features/stage/screens/usePreloadImages.ts';
 import { prepareDownscaledImage, screenImageWidth } from '@/features/stage/screens/downscaledImage.ts';
 import { STANDBY_FILL_WIDTH } from '@/features/stage/screens/StandbyScreen.tsx';
 import { STANDBY_IMAGE_URL } from '@/data/standbyImage.ts';
+import { SHOW_MUSIC_TRACKS } from '@/data/showMusic.ts';
 import { winnerImage } from '@/data/winnerPhotos.ts';
 import { stageScreenOf } from '@/types/session.ts';
 import { OperatorToasts } from '@/shared/notices/OperatorToasts.tsx';
@@ -88,7 +89,8 @@ const StageScreen: React.FC = () => {
   useEffect(() => {
     // B14: the remote window's music page sends its commands here; the stage plays and persists.
     return startMusicHost(musicPlayer, {
-      getTracks: () => tracksRef.current,
+      // The show's music cues (music/ folder, built in) are playable alongside the library.
+      getTracks: () => [...tracksRef.current, ...SHOW_MUSIC_TRACKS],
       reloadTracks: () => reloadRef.current()
     });
   }, []);

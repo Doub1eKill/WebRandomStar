@@ -29,6 +29,8 @@ export class MusicPlayerEngine {
   private phaseTrackMapping = { ...DEFAULT_MUSIC_STATE.phaseTrackMapping };
   /** Per-track loudness from the track library (see trackLevel). */
   private trackVolumes: Record<string, number> = {};
+  /** Whether the current track repeats. Set per play, and switchable while playing (setLoop). */
+  private looping: boolean = false;
 
   private audioSlotA: HTMLAudioElement | null = null;
   private audioSlotB: HTMLAudioElement | null = null;
@@ -101,7 +103,7 @@ export class MusicPlayerEngine {
         });
 
         audio.addEventListener('ended', () => {
-          if (!this.currentTrack?.loop) {
+          if (!this.looping) {
             this.isPlaying = false;
             this.notifyState();
           }
@@ -165,8 +167,17 @@ export class MusicPlayerEngine {
       duration: this.duration,
       autoSyncWithStage: this.autoSyncWithStage,
       phaseTrackMapping: { ...this.phaseTrackMapping },
-      trackVolumes: { ...this.trackVolumes }
+      trackVolumes: { ...this.trackVolumes },
+      isLooping: this.looping
     };
+  }
+
+  /** Repeat the current track (and keep it for this play) or let it end. Applies at once. */
+  public setLoop(enabled: boolean): void {
+    this.looping = enabled;
+    const active = this.activeAudio();
+    if (active) active.loop = enabled;
+    this.notifyState();
   }
 
   /** Set one track's loudness (0–1). Applies at once if that track is playing. */
@@ -285,6 +296,7 @@ export class MusicPlayerEngine {
     const isLoop = options?.loop ?? track.loop;
 
     this.currentTrack = track;
+    this.looping = isLoop;
     this.duration = track.duration;
     this.currentTime = startSec;
     this.isPlaying = true;
@@ -488,7 +500,7 @@ export class MusicPlayerEngine {
       if (this.isPlaying) {
         this.currentTime += 0.5;
         if (this.duration && this.currentTime >= this.duration) {
-          if (this.currentTrack?.loop) {
+          if (this.looping) {
             this.currentTime = 0;
           } else {
             this.stop();

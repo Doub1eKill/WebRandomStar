@@ -15,7 +15,8 @@ import { differsOnlyInProgress } from './useMusicPlayerState.ts';
 export const MUSIC_CHANNEL_NAME = 'season_transition_music_v1';
 
 export type MusicCommand =
-  | { action: 'play'; trackId: string }
+  | { action: 'play'; trackId: string; loop?: boolean }
+  | { action: 'setLoop'; enabled: boolean }
   | { action: 'pause' }
   | { action: 'resume' }
   | { action: 'stop'; fadeOutDuration?: number }
@@ -30,7 +31,7 @@ type MusicMessage =
   | { kind: 'MUSIC_STATE'; state: MusicState }
   | { kind: 'MUSIC_HELLO' };
 
-const ACTIONS = new Set(['play', 'pause', 'resume', 'stop', 'seek', 'setAutoSync', 'setMapping', 'setTrackVolume', 'tracksChanged']);
+const ACTIONS = new Set(['play', 'setLoop', 'pause', 'resume', 'stop', 'seek', 'setAutoSync', 'setMapping', 'setTrackVolume', 'tracksChanged']);
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 function parseMusicMessage(data: unknown): MusicMessage | null {
@@ -40,6 +41,8 @@ function parseMusicMessage(data: unknown): MusicMessage | null {
   if (data.kind === 'MUSIC_COMMAND' && isObject(data.command) && ACTIONS.has(String(data.command.action))) {
     const c = data.command;
     if (c.action === 'play' && typeof c.trackId !== 'string') return null;
+    if (c.action === 'play' && c.loop !== undefined && typeof c.loop !== 'boolean') return null;
+    if (c.action === 'setLoop' && typeof c.enabled !== 'boolean') return null;
     if (c.action === 'seek' && typeof c.seconds !== 'number') return null;
     if (c.action === 'setAutoSync' && typeof c.enabled !== 'boolean') return null;
     if (c.action === 'setMapping' && !isObject(c.mapping)) return null;
@@ -88,18 +91,21 @@ export function startMusicHost(player: MusicPlayerEngine, options: MusicHostOpti
     const c = message.command;
     switch (c.action) {
       case 'play': {
+        // `loop` comes from the show-music page's Loop button; other callers use the track's own.
+        const playOptions = typeof c.loop === 'boolean' ? { loop: c.loop } : undefined;
         const known = options.getTracks().find(t => t.id === c.trackId);
         if (known) {
-          player.playTrack(known);
+          player.playTrack(known, playOptions);
         } else {
           // Probably uploaded in the remote window a moment ago: reload, then play.
           options.reloadTracks().then(tracks => {
             const track = tracks.find(t => t.id === c.trackId);
-            if (track) player.playTrack(track);
+            if (track) player.playTrack(track, playOptions);
           });
         }
         break;
       }
+      case 'setLoop': player.setLoop(c.enabled); break;
       case 'pause': player.pause(); break;
       case 'resume': player.resume(); break;
       case 'stop': player.stop({ fadeOutDuration: c.fadeOutDuration ?? 0.8 }); break;
@@ -127,7 +133,10 @@ export function startMusicHost(player: MusicPlayerEngine, options: MusicHostOpti
 }
 
 export interface MusicRemote {
-  playTrack: (track: MusicTrack) => void;
+  /** `loop` overrides the track's own loop flag for this play. */
+  playTrack: (track: MusicTrack, options?: { loop?: boolean }) => void;
+  /** Repeat the playing track or not, at once. */
+  setLoop: (enabled: boolean) => void;
   pause: () => void;
   resume: () => void;
   stop: (options?: { fadeOutDuration?: number }) => void;
@@ -165,7 +174,12 @@ export function useRemoteMusic({ withProgress = false } = {}): { musicState: Mus
   return {
     musicState,
     remote: {
-      playTrack: track => send({ action: 'play', trackId: track.id }),
+      playTrack: (track, options) => send(
+        typeof options?.loop === 'boolean'
+          ? { action: 'play', trackId: track.id, loop: options.loop }
+          : { action: 'play', trackId: track.id }
+      ),
+      setLoop: enabled => send({ action: 'setLoop', enabled }),
       pause: () => send({ action: 'pause' }),
       resume: () => send({ action: 'resume' }),
       stop: options => send({ action: 'stop', fadeOutDuration: options?.fadeOutDuration }),
