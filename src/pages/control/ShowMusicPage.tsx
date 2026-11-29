@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp, ListMusic, Pause, Play, Repeat, RotateCcw, SkipForward, Square, Volume2 } from 'lucide-react';
 import { useRemoteMusic } from '@/features/music/musicRemote.ts';
 import { SHOW_CUES, ShowCue, applyCueOrder, moveCue } from '@/data/showMusic.ts';
+import { trackLevel } from '@/types/music.ts';
 import { useControlMusic } from './controlMusic.ts';
 import './livePage.css';
 import './showMusicPage.css';
@@ -266,6 +267,26 @@ export const ShowMusicPage: React.FC<{ cues?: ShowCue[] }> = ({ cues: defaultCue
                   <span className="sm-cue-title">{cue.title}</span>
                   {!cue.track && <span className="sm-cue-missing">ไม่พบไฟล์ในโฟลเดอร์ music</span>}
                 </div>
+                {cue.track && (() => {
+                  // Per-song loudness, kept by the stage player (same setting as the music library's).
+                  const track = cue.track;
+                  const level = Math.round(trackLevel(track, musicState.trackVolumes) * 100);
+                  return (
+                    <label className="sm-cue-volume" title="ระดับเสียงของเพลงนี้ (ปรับระหว่างเล่นได้)">
+                      <Volume2 size={14} aria-hidden="true" />
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={level}
+                        onChange={e => stageMusic.setTrackVolume(track.id, Number(e.target.value) / 100)}
+                        aria-label={`ระดับเสียง ${cue.order}. ${cue.moment}`}
+                      />
+                      <span className="sm-cue-volume-value">{level}%</span>
+                    </label>
+                  );
+                })()}
                 <button
                   type="button"
                   className={`sm-btn sm-cue-play ${rowPlaying ? 'is-playing' : ''}`}

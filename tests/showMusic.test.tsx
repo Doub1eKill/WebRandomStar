@@ -8,6 +8,7 @@ import { MusicPlayerEngine } from '@/features/music/musicPlayerEngine.ts';
 import { startMusicHost, useRemoteMusic, MusicRemote } from '@/features/music/musicRemote.ts';
 import { DEFAULT_MUSIC_STATE, MusicTrack } from '@/types/music.ts';
 import { MusicLibrary } from '@/features/music/useMusicLibrary.ts';
+import { saveMusicStateToStorage } from '@/features/music/musicStorage.ts';
 
 /** The files in the user's music/ folder on 2026-11-29 (Intro was not there yet). */
 const USER_FILES: Record<string, string> = Object.fromEntries([
@@ -250,6 +251,23 @@ describe('Show music page', () => {
     act(() => { button('คืนค่าลำดับเดิม').click(); });
     expect(moments()[0]).toBe('เปิดงาน');
     expect(localStorage.getItem('show_music_order_v1')).toBeNull();
+  });
+
+  it('each song with a file has its own volume, read from the saved player state', () => {
+    saveMusicStateToStorage({ ...DEFAULT_MUSIC_STATE, trackVolumes: { [showTrackId('walk')]: 0.4 } });
+    render();
+    const sliders = $$('.sm-cue-volume input') as HTMLInputElement[];
+    expect(sliders).toHaveLength(8); // Intro has no file, so no slider
+    const walk = sliders.find(s => s.getAttribute('aria-label') === 'ระดับเสียง 2. เดิน')!;
+    expect(walk.value).toBe('40');
+    expect(sliders.find(s => s.getAttribute('aria-label') === 'ระดับเสียง 1. เปิดงาน')!.value).toBe('100');
+
+    act(() => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setValue.call(walk, '55');
+      walk.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(calls.at(-1)).toEqual({ name: 'setTrackVolume', args: [showTrackId('walk'), 0.55] });
   });
 
   it('warns that phase auto-music can replace a cue, and can switch it off', () => {
