@@ -212,19 +212,48 @@ describe('Show music page', () => {
     expect((introRow.querySelector('.sm-cue-play') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('a cue plays on the stage with the Loop setting, which is remembered', () => {
+  const loopOf = (label: string) => $$('button').find(b => b.getAttribute('aria-label') === `วนซ้ำ ${label}`) as HTMLButtonElement;
+  const playRow = (i: number) => act(() => { ($$('.sm-cue')[i].querySelector('.sm-cue-play') as HTMLButtonElement).click(); });
+
+  it('Loop is chosen per song: a looped song repeats every time it plays, and it is remembered', () => {
+    localStorage.setItem('show_music_loop_v1', 'on'); // the old page-wide switch is ignored
     render();
-    act(() => { ($$('.sm-cue')[1].querySelector('.sm-cue-play') as HTMLButtonElement).click(); });
-    expect(calls.at(-1)).toEqual({ name: 'playTrack', args: [cues[1].track, { loop: false }] });
+    expect($$('.sm-cue-loop')).toHaveLength(8); // Intro has no file, so no switch
+    expect(loopOf('2. เดิน').getAttribute('aria-pressed')).toBe('false');
+    act(() => { loopOf('2. เดิน').click(); });
+    expect(loopOf('2. เดิน').getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('show_music_loop_cues_v1')!)).toEqual(['walk']);
+    expect(localStorage.getItem('show_music_loop_v1')).toBeNull();
 
-    const loopButton = button('วนซ้ำ');
-    expect(loopButton.getAttribute('aria-pressed')).toBe('false');
-    act(() => { loopButton.click(); });
-    expect(button('วนซ้ำ').getAttribute('aria-pressed')).toBe('true');
-    expect(localStorage.getItem('show_music_loop_v1')).toBe('on');
+    playRow(1);
+    expect(calls.at(-1)).toEqual({ name: 'playTrack', args: [cues[1].track, { loop: true }] });
+    playRow(3);
+    expect(calls.at(-1)).toEqual({ name: 'playTrack', args: [cues[3].track, { loop: false }] });
 
-    act(() => { ($$('.sm-cue')[3].querySelector('.sm-cue-play') as HTMLButtonElement).click(); });
-    expect(calls.at(-1)).toEqual({ name: 'playTrack', args: [cues[3].track, { loop: true }] });
+    // Nothing is playing in this test window, so the now-playing Loop button is off.
+    expect(button('วนซ้ำเพลงนี้').disabled).toBe(true);
+
+    view!.unmount();
+    render();
+    expect(loopOf('2. เดิน').getAttribute('aria-pressed')).toBe('true');
+    expect(loopOf('4. โหวต').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('switching Loop on the playing song applies at once, from its row or the now-playing button', () => {
+    saveMusicStateToStorage({ ...DEFAULT_MUSIC_STATE, currentTrackId: showTrackId('vote'), isPlaying: true });
+    render();
+    act(() => { loopOf('4. โหวต').click(); });
+    expect(calls.at(-1)).toEqual({ name: 'setLoop', args: [true] });
+    expect(button('วนซ้ำเพลงนี้').getAttribute('aria-pressed')).toBe('true');
+
+    act(() => { button('วนซ้ำเพลงนี้').click(); });
+    expect(calls.at(-1)).toEqual({ name: 'setLoop', args: [false] });
+    expect(loopOf('4. โหวต').getAttribute('aria-pressed')).toBe('false');
+
+    // Another song's switch does not touch the playing one.
+    calls.length = 0;
+    act(() => { loopOf('1. เปิดงาน').click(); });
+    expect(calls).toEqual([]);
   });
 
   it('cues can be moved up and down; numbers and the order are kept after a reload', () => {

@@ -126,7 +126,8 @@
   white-space: nowrap;
 }
 
-.sm-loop.is-on {
+.sm-loop.is-on,
+.sm-cue-loop.is-on {
   background: rgba(56, 189, 248, 0.16);
   border-color: var(--ctl-accent-2, #38bdf8);
   color: #7dd3fc;
